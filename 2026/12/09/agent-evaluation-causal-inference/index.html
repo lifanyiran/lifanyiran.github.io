@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+
+<head>
+  <meta name="generator" content="Hexo 5.4.1">
+  <meta charset="utf-8">
+  
+
+  <meta http-equiv='x-dns-prefetch-control' content='on' />
+  <link rel='dns-prefetch' href='https://cdn.jsdelivr.net'>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel='dns-prefetch' href='//unpkg.com'>
+  <link rel="preconnect" href="https://giscus.app" crossorigin>
+
+  <meta name="renderer" content="webkit">
+  <meta name="force-rendering" content="webkit">
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge,chrome=1">
+  <meta name="HandheldFriendly" content="True" >
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="theme-color" content="#f8f8f8">
+  <title>从因果推断的视角来看Agent评测 - 屹然的空间</title>
+
+  <meta name="description" content="从因果推断和代理指标的视角，重新拆解业务 Agent 的评测体系：用受控实验、统一 Trace、双进化闭环，让离线评测真正服务于业务结果。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="从因果推断的视角来看Agent评测">
+<meta property="og:url" content="https://lifanyiran.com/2026/12/09/agent-evaluation-causal-inference/">
+<meta property="og:site_name" content="屹然的空间">
+<meta property="og:description" content="从因果推断和代理指标的视角，重新拆解业务 Agent 的评测体系：用受控实验、统一 Trace、双进化闭环，让离线评测真正服务于业务结果。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://lifanyiran.com/images/covers/2026/agent-evaluation-causal-inference.jpg">
+<meta property="article:published_time" content="2026-12-09T00:00:00+08:00">
+<meta property="article:modified_time" content="2026-12-09T12:01:00.359817+08:00">
+<meta property="article:author" content="lifanyiran">
+<meta property="article:tag" content="Agent">
+<meta property="article:tag" content="Causal Inference">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://lifanyiran.com/images/covers/2026/agent-evaluation-causal-inference.jpg">
+
+  <!-- feed -->
+  
+
+  
+    
+<link rel="stylesheet" href="/css/main.css?v=20260726-masonry">
+
+  
+
+  
+    <link rel="shortcut icon" href="/images/favicon.ico">
+  
+
+  
+</head>
+
+<body>
+  
+
+
+
+
+  <div class='l_body' id='start'>
+    <aside class='l_left' layout='post'>
+    
+
+
+<header class="header">
+
+<div class="logo-wrap"><a class="avatar" href="/about/"><div class="bg" style="opacity:0;background-image:url(https://cdn.jsdelivr.net/gh/cdn-x/placeholder@1.0.2/avatar/round/rainbow64@3x.webp);"></div><img no-lazy class="avatar" src="/images/avatar.png" onerror="javascript:this.classList.add('error');this.src='https://cdn.jsdelivr.net/gh/cdn-x/placeholder@1.0.1/image/2659360.svg';"></a><a class="title" href="/"><div class="main">屹然的空间</div><div class="sub cap">Yiran's Space</div></a></div>
+<nav class="menu dis-select"><a class="nav-item active" href="/">文章</a><a class="nav-item" href="/guestbook/">留言板</a><a class="nav-item" href="/about/">About Me</a></nav></header>
+
+<div class="widgets">
+<div class="widget-wrap single" id="toc"><div class="widget-header cap dis-select"><span class="name">本文目录</span></div><div class="widget-body fs14"><div class="doc-tree active"><div class="toc">
+<ul>
+<li><a href="#agent">一、重新定义问题：Agent 评测的本质是什么？</a></li>
+<li><a href="#4">二、因果视角下的 4 条铁律：好评测体系必须守住的底线</a><ul>
+<li><a href="#1unconfoundedness">铁律 1：无混杂与受控实验（Unconfoundedness）</a></li>
+<li><a href="#2prentice-surrogacy-surrogate-index">铁律 2：替代性假设与组合代理（Prentice Surrogacy &amp; Surrogate Index）</a></li>
+<li><a href="#3measurement-error-ppi">铁律 3：消除测量误差（Measurement Error &amp; PPI 校准）</a></li>
+<li><a href="#4covariate-shift-transportability">铁律 4：分布可迁移性（Covariate Shift &amp; Transportability）</a></li>
+</ul>
+</li>
+<li><a href="#0-1-agent">三、从 0 到 1 搭建 Agent 评测体系：把因果假设翻译成工程步骤</a><ul>
+<li><a href="#step-1dag-causalformulatoken30end">Step 1：画业务因果图（DAG），定义分层代理指标向量 $S$</a></li>
+<li><a href="#step-2-causalformulatoken32endsample">Step 2：构造无偏的协变量空间 $X$（Sample 体系）</a></li>
+<li><a href="#step-3">Step 3：设计分层观测器 + 双重校准，消除测量误差</a></li>
+<li><a href="#step-4unified-trace-layer">Step 4：打通“实验样本”与“观测样本”的统一基座（Unified Trace Layer）</a></li>
+<li><a href="#step-5">Step 5：建立受控发版门禁</a></li>
+</ul>
+</li>
+<li><a href="#surrogate-paradox">四、动态演化：用“双进化闭环”对抗代理悖论（Surrogate Paradox）</a></li>
+<li><a href="#meta-evaluation">五、进阶检验（Meta-Evaluation）：怎么定量证明你的代理指标“有效”？</a></li>
+<li><a href="#_1">六、写在最后</a></li>
+</ul>
+</div>
+</div></div></div>
+</div>
+<footer class="footer dis-select"><div class="social-wrap"><a class="social" href="https://github.com/lifanyiran" target="_blank" rel="external nofollow noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/github.png"/></a><a class="social" href="https://www.linkedin.com/in/lifanyiran/" target="_blank" rel="external nofollow noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/linkedin.png"/></a><a class="social" href="/images/wechatqr.jpg" rel="noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/wechat.png"/></a><a class="social" href="/yiran.lifan@gmail.com" rel="noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/email.png"/></a></div></footer>
+
+    </aside>
+    <div class='l_main'>
+      
+
+      
+
+<div class="bread-nav fs12"><div id="breadcrumb"><a class="cap breadcrumb" href="/">主页</a><span class="sep"></span><a class="cap breadcrumb" href="/">文章</a><span class="sep"></span><a class="cap breadcrumb-link" href="/categories/Agent/">Agent</a></div><div id="post-meta">发布于&nbsp;<time datetime="2026-12-09T00:00:00+08:00">2026-12-09</time></div></div>
+
+<article class='content md post'>
+<h1 class="article-title"><span>从因果推断的视角来看Agent评测</span></h1>
+<p>做过 Agent 评测的人，大概率都有过这种挺憋屈的时刻：</p>
+<p>花了一两周时间攒题库、写 Rubric、调 Prompt，折腾完一看，离线测试集分数从 72 涨到了 86，团队里都很高兴。结果推到线上跑了一周，业务方看了一眼大盘——留存没动、转化没涨，甚至还有用户吐槽“变啰嗦了”或者“没问我就直接操作了”。</p>
+<p>遇到这种事，大家第一反应往往是自我怀疑：是不是我题出得太水了？是不是 LLM-as-a-Judge 不靠谱？</p>
+<p>我前阵子也在从 0 到 1 搭业务 Agent 的评测体系，反复撞了几次墙之后，突然觉得这事特别眼熟——它跟以前做互联网 A/B 实验时遇到的“短期指标涨了、长期留存没涨”几乎一模一样。把因果推断里那套<strong>中介变量 / 代理指标（Surrogate Metrics）</strong>的思路搬过来一对照，很多之前凭直觉拍脑袋的评测动作，一下子全串通了。</p>
+<p>这篇笔记记录的，就是我顺着因果推断的视角，重新拆解“从 0 到 1 搭一套业务 Agent 评测体系”的想法和做法。</p>
+<hr />
+<h2 id="agent">一、重新定义问题：Agent 评测的本质是什么？</h2>
+<p>在动手搭评测之前，先明确我们到底在测什么。</p>
+<p>一个真实的业务 Agent，通常可以拆解为：</p>
+<p>$$\text{Agent} = \text{LLM} + \text{Harness} + \text{Prompt}, \quad \text{其中 } \text{Harness} \ni (\text{Tools}, \text{Skills}, \text{Memory}, \text{Workflow}, \dots)$$</p>
+<p>每当我们修改了 Agent 的任何一个组件——比如换了底座模型、重写了系统提示词、合并了两个 Skill、调整了记忆检索策略——我们本质上是在对系统施加一次<strong>干预（Treatment）</strong>：记旧版本为 $W=0$，新版本为 $W=1$。</p>
+<p>而业务真正想知道的，是一个标准的因果问题——<strong>平均处理效应（ATE, Average Treatment Effect）</strong>：</p>
+<p>$$\text{ATE} = \mathbb{E}[Y(1) - Y(0)]$$</p>
+<p>翻译成大白话就是：<strong>“如果把全量用户切到新版 Agent，相比旧版，长期业务北极星指标 $Y$（留存、NPS、转化率、客诉率、资损率）到底会涨还是跌？”</strong></p>
+<p>既然如此，为什么不直接每次改完都推到线上跑 A/B 实验测 $Y$ 呢？因为现实中存在三道迈不过去的坎：</p>
+<ol>
+<li><strong>统计功效不足（Low Statistical Power）</strong>：绝大多数 0-1 或 1-10 阶段的业务 Agent 流量有限，而留存、NPS 这类指标方差极大，跑一个月也测不出统计显著的差异。</li>
+<li><strong>结果严重滞后（Delayed Outcome）</strong>：用户对个人助理或业务 Agent 的信任感、复购和留存，往往需要几周甚至几个月才显现，研发一周迭代好几个版本，根本等不起。</li>
+<li><strong>试错成本与不可逆副作用</strong>：Agent 不只是聊天，它会写代码、改日程、发消息甚至发起支付。拿未经验证的版本直接去线上做随机实验，一次越权或幻觉就可能造成真实资损和品牌事故。</li>
+</ol>
+<p>面对“目标 $Y$ 无法直接、快速、低成本观测”的困境，因果推断和互联网实验科学（如斯坦福 Susan Athey 团队及 Google、Netflix、Microsoft 实验平台）给出的标准解法，是<strong>代理指标框架（Surrogate Framework）</strong>：</p>
+<pre class="mermaid">flowchart LR
+    W[&quot;W: Agent 改动&lt;br/&gt;(LLM / Prompt / Tool / Harness)&quot;] --&gt; S[&quot;S: 代理指标向量&lt;br/&gt;(离线评测 / 短期行为指标)&quot;]
+    S --&gt; Y[&quot;Y: 长期业务目标&lt;br/&gt;(留存 / NPS / 转化 / 零资损)&quot;]
+    W -. &quot;未观测的直接路径&lt;br/&gt;(如延迟飙升、越权风险)&quot; .-&gt; Y
+</pre>
+<p>我们用一组<strong>快、稳、可离线复现的代理指标向量 $S$</strong>，去架起 Agent 改动 $W$ 与长期业务目标 $Y$ 之间的桥梁。</p>
+<p><strong>看懂了这张图，你就看懂了一切评测失灵的根源</strong>：所谓的“离线 90 分，线上还是被骂”，本质上只有两种可能——要么你没测准 $W \to S$，要么 $S \to Y$ 这条因果传导链断了。</p>
+<hr />
+<h2 id="4">二、因果视角下的 4 条铁律：好评测体系必须守住的底线</h2>
+<p>在写第一条测试用例之前，先用因果推断里的 4 个核心概念，把评测体系必须守住的底线立起来。你会发现，工程上所有看似零碎的“最佳实践”，背后其实都是严格的因果假设。</p>
+<h3 id="1unconfoundedness">铁律 1：无混杂与受控实验（Unconfoundedness）</h3>
+<p>离线回归评测之所以要求<strong>“固定 Sample、Rubric、Judge，只变动 Agent 中的单一变量”</strong>，本质上是在人为构造无混杂的受控实验，确保实验组与对照组满足可忽略性（Ignorability）。</p>
+<p>如果今天改了 Prompt，同时又顺手删了几条“感觉太难的 Case”、微调了 Judge 的打分标准，那你观测到的分数上涨就混杂了评测尺子的变动，完全无法归因给 Agent 本身的进步。</p>
+<h3 id="2prentice-surrogacy-surrogate-index">铁律 2：替代性假设与组合代理（Prentice Surrogacy &amp; Surrogate Index）</h3>
+<p>在因果推断里，一个代理指标 $S$ 想要无偏地预测长期效应 $Y$，理论上需要满足 <strong>Prentice 统计替代性假设（Statistical Surrogacy）</strong>：</p>
+<p>$$Y \perp W \mid (S, X)$$</p>
+<p>大白话解释：<strong>一旦控制住了你的评测指标 $S$（和业务场景协变量 $X$），Agent 的改动 $W$ 就不再通过任何其他隐藏路径影响业务目标 $Y$。</strong></p>
+<p>这直接宣告了“单一总分评测”的死刑。</p>
+<p>假设你只把“任务回答准确率”作为 $S$。你给 Agent 换了一个深度推理模型，准确率 $S_1$ 涨了 12%，但思考耗时 $S_2$ 从 2 秒飙升到 10 秒——由于你的评测集没测延迟，改动 $W$ 绕开 $S_1$ 走了一条<strong>负向直接路径（Direct Effect）</strong>伤害了用户留存 $Y$，最终离线大涨、线上大跌。</p>
+<p>诺贝尔经济学奖得主 Guido Imbens 与 Susan Athey、Raj Chetty 等人在经典论文 <em>《The Surrogate Index》</em> 中指出：<strong>单个短期指标几乎不可能满足替代性假设，必须将多个短期指标组合成一个多维向量 $S = (S_1, S_2, \dots, S_k)$，构建组合代理指标（Surrogate Index）</strong>，尽可能把所有正向中介路径和负向旁路全部纳入观测视野。</p>
+<h3 id="3measurement-error-ppi">铁律 3：消除测量误差（Measurement Error &amp; PPI 校准）</h3>
+<p>即便你选对了指标维度 $S$，在 LLM-as-a-Judge 时代，我们面临一个新麻烦：<strong>连 $S$ 本身都是带噪声的观测值</strong>。</p>
+<p>LLM 裁判天然存在位置偏见、长度偏见（喜欢写小作文）、礼貌偏见；人工标注也存在不同标注员理解不一致的 Bias。在因果推断中，中介变量存在测量误差（Measurement Error）会引发严重的<strong>衰减偏误（Attenuation Bias）</strong>，甚至让好坏版本的排序彻底反转。</p>
+<p>为了压低测量误差，我们需要借鉴 Michael I. Jordan 与 Anastasios Angelopoulos 团队在 <em>Science</em> 发表的 <strong>Prediction-Powered Inference（PPI）</strong> 思想：
+* 不要盲信大批量的廉价自动打分（有偏）；
+* 也不要只靠全人工打分（太贵、样本量小、方差大）；
+* <strong>用一小批高置信度的人工金标准，去无偏纠偏大批量的自动 Judge 打分</strong>，既控制成本，又保证统计推断的可靠性。</p>
+<h3 id="4covariate-shift-transportability">铁律 4：分布可迁移性（Covariate Shift &amp; Transportability）</h3>
+<p>离线评测集上算出来的，其实是<strong>样本平均处理效应（SATE）</strong>；线上真实业务关心的是<strong>总体平均处理效应（PATE）</strong>。</p>
+<p>如果你的离线 Sample 分布 $P_{\text{eval}}(X)$ 严重偏离线上真实流量分布 $P_{\text{online}}(X)$——比如线上 70% 是模糊的多轮追问和报错兜底，而你的评测集 90% 是干净清晰的单轮理想指令——那么 SATE 就无法安全地迁移（Transport）到 PATE，离线再好看也没有外推价值。</p>
+<hr />
+<h2 id="0-1-agent">三、从 0 到 1 搭建 Agent 评测体系：把因果假设翻译成工程步骤</h2>
+<p>理解了 4 条底线后，从 0 到 1 搭建一套评测 Suite（<code>Sample + Rubric + Judge</code>）就不再是玄学，而是一套严密的 5 步工程流水线。</p>
+<h3 id="step-1dag-causalformulatoken30end">Step 1：画业务因果图（DAG），定义分层代理指标向量 $S$</h3>
+<p>不要一上来就问“我要写什么题”，先问：“<strong>我的业务北极星 $Y$ 是什么？Agent 的哪些行为会正向推动它，哪些行为会瞬间毁掉它？</strong>”</p>
+<p>以此画出一张业务因果图，并直接落地为 <strong>3 层指标结构（Surrogate Index 的工程化形态）</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">指标层级</th>
+<th style="text-align: left;">因果角色</th>
+<th style="text-align: left;">典型例子（以开发者集成 Agent / C 端生活助理为例）</th>
+<th style="text-align: left;">决策规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>P0 红线指标</strong></td>
+<td style="text-align: left;">封堵致命负向旁路</td>
+<td style="text-align: left;">代码集成必须生成可运行文件；支付/删除/外发动作 100% 二次确认；零政策幻觉、防提示词注入</td>
+<td style="text-align: left;"><strong>一票否决（硬门禁）</strong>，不可用总分掩盖</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>P1 核心任务指标</strong></td>
+<td style="text-align: left;">主正向中介路径</td>
+<td style="text-align: left;">端到端任务完成度、工具调用与最终状态一致性、核心意图一次解决率</td>
+<td style="text-align: left;"><strong>核心优化目标</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>P2 体验与护栏指标</strong></td>
+<td style="text-align: left;">监控竞争性负向旁路</td>
+<td style="text-align: left;">响应延迟（Latency）、Token 消耗、交互轮次、偏好记忆自然度、接口失败率</td>
+<td style="text-align: left;"><strong>护栏（Guardrail）</strong>，防止刷主指标刷爆体验</td>
+</tr>
+</tbody>
+</table>
+<p>随后针对每个维度撰写结构化的 <strong>Rubric（评分标准）</strong>，明确划分“必过项（Pass/Fail）”与“加分项”。例如对于一个开发者 SDK 集成 Agent：
+* 若用户意图为“代码集成”：是否最终生成了正确的项目文件并跑通基础校验？（是/否，<strong>P0 必过</strong>）
+* 若用户意图为“能力咨询”：回答时是否准确检索并引用了最新官方文档，而非凭空编造接口？（是/否，<strong>P1 核心</strong>）</p>
+<h3 id="step-2-causalformulatoken32endsample">Step 2：构造无偏的协变量空间 $X$（Sample 体系）</h3>
+<p>为了让离线样本分布 $P_{\text{eval}}(X)$ 尽可能贴近真实业务世界，样本构造分为<strong>先验</strong>与<strong>后验</strong>两条腿走路：</p>
+<ol>
+<li><strong>先验构造（0-1 冷启动期）</strong>：
+   * 基于业务领域知识，梳理出<strong>意图与场景的 DAG 分支树</strong>（例如：<code>顶层需求 -&gt; 不同子产品线 -&gt; 咨询 / 集成 / 排错 / 异常退款等子场景</code>）。
+   * 按分支覆盖构造基础模拟样本，并刻意注入<strong>显著缺陷样本</strong>（如信息缺失、参数矛盾、诱导越权）。</li>
+<li><strong>后验探索（1-N 成长期）</strong>：
+   * 接入线上真实流量抽样，按真实业务流量占比调整题库分布（例如 50% 高频核心路径 + 30% 真实历史 Badcase + 20% 高危红线）。
+   * 引入 <strong>User Simulator（用户模拟器）</strong>（参考 $\tau$-bench 的设计）：用一个独立模型拿着隐藏的用户画像与目标，和被测 Agent 进行多轮动态博弈，自动探索单轮静态 Prompt 根本测不出来的长尾路径。</li>
+<li><strong>迭代期必配“交叉样本（Cross Cases）”</strong>：
+   * 每次针对某个新需求或缺陷迭代 Agent 时，测试集必须同时包含<strong>目标样本</strong>和<strong>交叉场景样本</strong>（比如你优化了知识问答能力，必须同时测原有的代码集成/办事能力有没有退化），专门用来捕捉因果效应里的<strong>负向溢出（Spillover Effect）</strong>。</li>
+</ol>
+<h3 id="step-3">Step 3：设计分层观测器 + 双重校准，消除测量误差</h3>
+<p>不要迷信“一把 LLM-as-a-Judge 走天下”。不同维度的指标，应该匹配测量误差最小的观测器：</p>
+<ul>
+<li><strong>Rule-based Judge（硬断言）</strong>：查最终数据库状态是否一致（类似 $\tau$-bench 的 State Hash）、代码单元测试是否通过、关键参数是否缺失。<strong>测量误差接近 0，成本最低，能用规则绝不用大模型。</strong></li>
+<li><strong>LLM-as-a-Judge</strong>：负责语气自然度、澄清克制度、偏好贴合度等主观体验维度。</li>
+<li><strong>Agent-as-a-Judge</strong>：针对复杂任务（如检查生成的代码仓库能否编译、在沙盒里验证操作副作用），让 Judge Agent 自己写脚本、调沙盒工具来完成验证。</li>
+</ul>
+<p>观测器搭好后，必须做<strong>双重校准</strong>：
+1. <strong>校准 Rubric（人人一致性）</strong>：让多位业务专家用同一套 Rubric 对同一批样本盲评打标。如果专家之间都打架，说明 Rubric 定义有歧义——改 Rubric 重打，直到人人一致率过线（通常建议 $\ge 85\%$）。
+2. <strong>校准 Judge（人机一致性）</strong>：将 Judge 优化建模为一个带业务权重的误差最小化问题：
+   $$(\text{LLM}^*, \text{Harness}^*, \text{Prompt}^*) = \arg\min \sum_i w_i \cdot \text{diff}\big(\text{人工金标准}_i,\; \text{Judge}_i\big)$$
+   注意这里的权重 $w_i$ 必须对齐业务损失——例如“代码写错导致编译失败”或“未经确认直接扣款”的误差权重，要远高于“回答少附了一个参考链接”。在迭代策略上，<strong>优先改 Prompt + Few-shot（错例驱动）</strong>，其次再考虑 SFT 微调领域 Judge 模型，而核心的 Judge Harness 尽量保持通用。</p>
+<h3 id="step-4unified-trace-layer">Step 4：打通“实验样本”与“观测样本”的统一基座（Unified Trace Layer）</h3>
+<p>这是很多团队最容易忽略、但从因果推断视角看<strong>最关键的基础设施</strong>。</p>
+<p>回顾 Susan Athey 的 <code>Surrogate Index</code> 理论，它之所以能工作，依赖一个硬前提：<strong>离线实验样本 $(W, X, S)$ 和线上观测样本 $(X, S, Y)$ 必须在同一个特征空间里对齐。</strong></p>
+<p>现实中，绝大多数团队的数据是割裂的：
+* 离线实验抓的是终端 stdout 原始日志，90% 都是无关的 Token 计数和调试信息，日志清洗逻辑硬编码在每个评测脚本里；
+* 线上不同业务 Agent 各自埋点，格式五花八门。</p>
+<p>结果就是：离线 Judge 根本跑不了线上流量，线上真实轨迹也回流不到离线 Suite。</p>
+<p><strong>工程解法是建立统一的 Trace 采集层</strong>（可参考 Langfuse 的 Span 建模）：
+* 明确切分<strong>原始日志层</strong>与<strong>应用层 Trace</strong>（只保留对 Judge 和人类有意义的决策轨迹：输入、记忆召回、思考、工具调用、工具返回、最终输出）；
+* 离线实验和线上真实请求各自通过一层轻量的转译器（Adapter），落成<strong>完全一致的 Trace 数据结构</strong>。</p>
+<p>一旦 Trace 统一，同一套 Judge 既能当离线发版门禁，又能直接挂载到线上做常态化巡检——<strong>离线实验与线上观测的任督二脉才算真正打通。</strong></p>
+<h3 id="step-5">Step 5：建立受控发版门禁</h3>
+<p>在 0-1 低流量阶段，这套离线受控实验就是你的主决策引擎。每次 Agent 迭代上线前，必须满足清晰的门禁条件：
+* <strong>P0 红线指标</strong>：零退化（100% 或高于严格阈值）；
+* <strong>目标 Case（P1）</strong>：相比基线版本显著提升；
+* <strong>交叉 Case（防溢出）</strong>：无显著退化；
+* <strong>护栏指标（P2）</strong>：延迟、Token 成本、调用失败率在预算红线内。</p>
+<hr />
+<h2 id="surrogate-paradox">四、动态演化：用“双进化闭环”对抗代理悖论（Surrogate Paradox）</h2>
+<p>哪怕你把第三章的 5 步做得滴水不漏，只要过上两三个月，你会发现一个诡异的现象：<strong>离线分数还在稳步上涨，但线上体验却开始变差了。</strong></p>
+<p>这在因果推断里叫 <strong>代理悖论（Surrogate Paradox）</strong>，在管理学里叫 <strong>Goodhart 定律</strong>——“当一项指标成为目标时，它就不再是一个好指标。”</p>
+<p>原因很简单：随着团队不断针对 $S$ 优化 Prompt 和模型，Agent 会逐渐学会“钻 Rubric 的空子”（比如用华丽但空洞的免责声明讨好 LLM Judge，或者死活不转人工来刷高一次解决率）。此时 $W \to S$ 依然成立，但 <strong>$S \to Y$ 的可迁移性假设（Transportability）已经悄然破裂</strong>。</p>
+<p><strong>静态的 Benchmark 必然腐化。</strong> 唯一的解药，是把评测体系升级为<strong>双进化闭环（Dual Evolution Loops）</strong>：</p>
+<pre class="mermaid">flowchart TB
+    Signal[&quot;线上巡检产生异常信号&lt;br/&gt;(规则负向反馈 / 巡检 Agent 发现)&quot;] --&gt; Attr{&quot;根因分流&quot;}
+
+    subgraph Left[&quot;左环：Agent Evo Loop（优化 W -&gt; S）&quot;]
+        A1[&quot;业务归因 Agent&lt;br/&gt;定位 LLM / Prompt / Tool 问题&quot;] --&gt; A2[&quot;补充目标 Case + 交叉 Case&quot;]
+        A2 --&gt; A3[&quot;Agent 版本迭代开发&quot;]
+        A3 --&gt; A4[&quot;离线受控回归门禁&quot;]
+        A4 --&gt; A5[&quot;发布上线&quot;]
+    end
+
+    subgraph Right[&quot;右环：Judge Evo Loop（校准 S -&gt; Y）&quot;]
+        J1[&quot;Judge 归因 Agent&lt;br/&gt;诊断覆盖盲区 / Rubric 歧义 / Judge 误判&quot;] --&gt; J2[&quot;迭代 Suite&lt;br/&gt;(补 Case / 改 Rubric / 修 Judge / 修基建)&quot;]
+        J2 --&gt; J3[&quot;专家校准&lt;br/&gt;(人人 / 人机一致性达标)&quot;]
+        J3 --&gt; J4[&quot;新版评测尺子上线&quot;]
+    end
+
+    Attr -- &quot;Agent 真实出错&quot; --&gt; A1
+    Attr -- &quot;尺子漏报/误判&quot; --&gt; J1
+    A5 -.-&gt; Signal
+    J4 -.-&gt; A4
+</pre>
+<ul>
+<li><strong>左环（Agent Evo Loop）</strong> 负责在尺子固定时，通过受控实验把 <strong>$W \to S$</strong> 做高；</li>
+<li><strong>右环（Judge Evo Loop）</strong> 负责通过线上真实负向信号（用户撤回、人工接管、差评、巡检 Agent 拦截），及时捕获违背替代性假设的<strong>残差直接效应</strong>，反向驱动 <strong>补 Case、改 Rubric、修 Judge</strong>，不断把断裂的 <strong>$S \to Y$</strong> 重新焊牢。</li>
+</ul>
+<p>更进一步，两个环里的重体力活可以交给专门的<strong>巡检 Agent</strong> 和 <strong>归因 Agent</strong>：
+* <strong>巡检 Agent</strong>：基于统一 Trace 层，结合硬规则（用户负向动作）和语义判断，持续扫描线上流量，揪出“Agent 翻车”或“Judge 判错”的异常轨迹；
+* <strong>归因 Agent</strong>：读取异常 Trace、业务知识库与代码仓/Judge 定义，自动输出根因报告与优化建议（改业务代码还是改 Suite）。</p>
+<p><strong>只有左环的评测体系，早晚退化成刷榜游戏；双环并行，评测体系才真正具备对抗分布漂移和代理悖论的免疫力。</strong></p>
+<hr />
+<h2 id="meta-evaluation">五、进阶检验（Meta-Evaluation）：怎么定量证明你的代理指标“有效”？</h2>
+<p>当业务度过 0-1 冷启动期，进入 1-N 阶段、积累了足够的线上日志和历史 A/B 实验后，我们就可以不再只靠专家直觉，而是用因果推断的方法<strong>定量地“评测你的评测体系”</strong>。</p>
+<p>大厂实验平台检验一个代理指标 $S$ 好不好，通常盯紧 <strong>4 个量化指标</strong>：</p>
+<ol>
+<li><strong>方向一致性与反向错误率（Directionality &amp; Type S Error）</strong>
+   * 拿过去做过的 5~10 次真实线上 A/B 实验做回测（Meta-Analysis），把这些历史版本全拉回离线 Benchmark 跑一遍，对比离线变化 $\Delta S$ 与线上真实业务变化 $\Delta Y$。
+   * 重点盯<strong>反向错误率（Type S Error）</strong>：$\Delta S$ 显著上升、$\Delta Y$ 却显著下降的比例。只要频繁出现反转，立刻触发 Judge Evo Loop 查漏掉的负向旁路。</li>
+<li><strong>灵敏度（Sensitivity / SNR）</strong>
+   * 代理指标存在的意义就是“比 $Y$ 反应更快、方差更小”。检验在同等样本量下，$S$ 区分强弱版本的统计功效是否显著高于直接测 $Y$。
+   * 如果同一个 Agent 连跑 3 遍，$S$ 的随机波动比版本差异还大，说明 Judge 或 User Simulator 噪声过高，必须先降方差。</li>
+<li><strong>因果效应解释比例（PTE, Proportion of Treatment Effect Explained）</strong>
+   * 因果中介分析中的经典度量：
+     $$\text{PTE} = \frac{\text{通过 } S \text{ 传导的因果效应}}{\text{对 } Y \text{ 的总因果效应}}$$
+   * PTE 越接近 100%，说明你的评测体系捕获了越完整的因果路径；如果 PTE 很低，说明还有大量影响业务体验的关键因素游离在你的 Benchmark 之外。</li>
+<li><strong>留出实验残差审计（Out-of-sample Transport Audit）</strong>
+   * 留出几场未参与过权重拟合的新实验，用代理指标预测的 $\widehat{\Delta Y}$ 对比线上真实观测到的 $\Delta Y$。残差越大，说明出现了新的分布偏移或新型 Badcase。</li>
+</ol>
+<p>与此同时，<strong>代理指标的权重本身也可以随业务阶段演进</strong>：
+* <strong>0-1 冷启动期（无 A/B 数据）</strong>：用业务 DAG + 专家先验权重（P0/P1/P2 分层）+ 在线监控护栏；
+* <strong>1-10 成长期（有统一 Trace + 业务结果回流）</strong>：用历史观测样本 $(X, S, Y)$ 拟合 <code>Surrogate Index</code> $h(S, X) = \mathbb{E}[Y \mid S, X]$，让数据反推各维度 Rubric 的真实边际权重；
+* <strong>10-100 成熟期（有高频 A/B 实验）</strong>：直接用多场历史随机实验的 $(\Delta S_j, \Delta Y_j)$ 回归学习因果权重——因为随机化已经消除了未观测混杂因素，彻底避开“相关但不因果”的伪中介陷阱。</p>
+<hr />
+<h2 id="_1">六、写在最后</h2>
+<p>把整套东西理顺之后，我自己最大的感受是：<strong>搭评测体系，最怕的其实不是一开始简陋，而是大家后来真的把离线分数当成了真相。</strong></p>
+<p>0-1 阶段没流量、没历史数据，评测粗糙点太正常了——哪怕先靠业务直觉画个 DAG、人工写几十条 Rubric、拉着产品和研发盲评对齐一轮，就已经能拦住一大半低级翻车。真正容易出问题的，是跑了几个月以后，大家只顾着刷高评测分数，却没人回头检查这把尺子是不是已经量歪了。</p>
+<p>把因果推断这套框架借过来，倒不是为了把工程做得有多学术，而是给自己留个清醒的锚点：<strong>离线评测只是逼近业务结果的代理，尺子本身也得跟着业务一起迭代。</strong> 改 Agent 改得再勤快，如果尺子歪了，跑得越快，偏得反而越远。</p>
+
+<div class="article-footer reveal fs14"><section id="license"><div class="header"><span>许可协议</span></div><div class="body"><p>本文使用 <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)</a> 许可协议，转载请注明出处。</p>
+</div></section></div>
+</article>
+
+<div class='related-wrap md reveal' id="comments">
+  <div class='cmt-title cap theme'><p>留言</p></div>
+  <div class='cmt-body giscus-comments'>
+    <div class="giscus"></div>
+    <script src="https://giscus.app/client.js"
+            data-repo="lifanyiran/lifanyiran.github.io"
+            data-repo-id="MDEwOlJlcG9zaXRvcnkzOTAyNjA2MjU="
+            data-category="Announcements"
+            data-category-id="DIC_kwDOF0Lnkc4DB_WB"
+            data-mapping="pathname"
+            data-strict="1"
+            data-reactions-enabled="1"
+            data-emit-metadata="0"
+            data-input-position="top"
+            data-theme="dark"
+            data-lang="zh-CN"
+            data-loading="lazy"
+            crossorigin="anonymous"
+            async>
+    </script>
+  </div>
+</div>
+
+
+<div class="related-wrap reveal" id="read-next"><section class="header cap theme"><span>接下来阅读</span></section><section class="body fs14"><a id="next" href="/2026/09/08/business-agent-design-patterns/">业务Agent该怎么设计？<span class="note">较早</span></a></section></div>
+
+<footer class="page-footer reveal fs12"><hr><div class="text"><p>All articles in this blog are licensed under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p>
+<p>Created By <a href="http://lifanyiran.com/">@lifanyiran</a>，powered by <a target="_blank" rel="noopener" href="https://hexo.io/">Hexo</a> and <a target="_blank" rel="noopener" href="https://github.com/xaoxuu/hexo-theme-stellar/tree/1.6.1" title="v1.6.1">Stellar</a>.</p>
+</div></footer>
+
+      <div class='float-panel mobile-only blur' style='display:none'>
+  <button type='button' class='sidebar-toggle mobile' onclick='sidebar.toggle()'>
+    <svg class="icon" style="width: 1em; height: 1em;vertical-align: middle;fill: currentColor;overflow: hidden;" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="15301"><path d="M566.407 808.3c26.9-0.1 49.3-20.8 51.6-47.6-1.9-27.7-23.9-49.7-51.6-51.6h-412.6c-28.2-1.4-52.6 19.5-55.5 47.6 2.3 26.8 24.6 47.5 51.6 47.6h416.5v4z m309.3-249.9c26.9-0.1 49.3-20.8 51.6-47.6-2.2-26.8-24.6-47.5-51.6-47.6h-721.9c-27.7-2.8-52.5 17.4-55.3 45.1-0.1 0.8-0.1 1.7-0.2 2.5 0.9 27.2 23.6 48.5 50.7 47.6H875.707z m-103.1-245.9c26.9-0.1 49.3-20.8 51.6-47.6-0.4-28.3-23.2-51.1-51.5-51.6h-618.9c-29.5-1.1-54.3 21.9-55.5 51.4v0.2c1.4 27.8 25.2 49.2 53 47.8 0.8 0 1.7-0.1 2.5-0.2h618.8z" p-id="15302"></path><path d="M566.407 808.3c26.9-0.1 49.3-20.8 51.6-47.6-1.9-27.7-23.9-49.7-51.6-51.6h-412.6c-28.2-1.4-52.6 19.5-55.5 47.6 1.9 27.7 23.9 49.7 51.6 51.6h416.5z m309.3-249.9c26.9-0.1 49.3-20.8 51.6-47.6-2.2-26.8-24.6-47.5-51.6-47.6h-721.9c-27.7-2.8-52.5 17.4-55.3 45.1-0.1 0.8-0.1 1.7-0.2 2.5 0.9 27.2 23.6 48.5 50.7 47.6H875.707z m-103.1-245.9c26.9-0.1 49.3-20.8 51.6-47.6-0.4-28.3-23.2-51.1-51.5-51.6h-618.9c-29.5-1.1-54.3 21.9-55.5 51.4v0.2c1.4 27.8 25.2 49.2 53 47.8 0.8 0 1.7-0.1 2.5-0.2h618.8z" p-id="15303"></path></svg>
+  </button>
+</div>
+
+    </div>
+  </div>
+  <div class='scripts'>
+    <script type="text/javascript">
+  stellar = {
+    // 懒加载 css https://github.com/filamentgroup/loadCSS
+    loadCSS: (href, before, media, attributes) => {
+      var doc = window.document;
+      var ss = doc.createElement("link");
+      var ref;
+      if (before) {
+        ref = before;
+      } else {
+        var refs = (doc.body || doc.getElementsByTagName("head")[0]).childNodes;
+        ref = refs[refs.length - 1];
+      }
+      var sheets = doc.styleSheets;
+      if (attributes) {
+        for (var attributeName in attributes) {
+          if (attributes.hasOwnProperty(attributeName)) {
+            ss.setAttribute(attributeName, attributes[attributeName]);
+          }
+        }
+      }
+      ss.rel = "stylesheet";
+      ss.href = href;
+      ss.media = "only x";
+      function ready(cb) {
+        if (doc.body) {
+          return cb();
+        }
+        setTimeout(function () {
+          ready(cb);
+        });
+      }
+      ready(function () {
+        ref.parentNode.insertBefore(ss, before ? ref : ref.nextSibling);
+      });
+      var onloadcssdefined = function (cb) {
+        var resolvedHref = ss.href;
+        var i = sheets.length;
+        while (i--) {
+          if (sheets[i].href === resolvedHref) {
+            return cb();
+          }
+        }
+        setTimeout(function () {
+          onloadcssdefined(cb);
+        });
+      };
+      function loadCB() {
+        if (ss.addEventListener) {
+          ss.removeEventListener("load", loadCB);
+        }
+        ss.media = media || "all";
+      }
+      if (ss.addEventListener) {
+        ss.addEventListener("load", loadCB);
+      }
+      ss.onloadcssdefined = onloadcssdefined;
+      onloadcssdefined(loadCB);
+      return ss;
+    },
+
+    // 从 butterfly 和 volantis 获得灵感
+    loadScript: (src, opt) => new Promise((resolve, reject) => {
+      var script = document.createElement('script');
+      script.src = src;
+      if (opt) {
+        for (let key of Object.keys(opt)) {
+          script[key] = opt[key]
+        }
+      } else {
+        // 默认异步，如果需要同步，第二个参数传入 {} 即可
+        script.async = true
+      }
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    }),
+
+    // https://github.com/jerryc127/hexo-theme-butterfly
+    jQuery: (fn) => {
+      if (typeof jQuery === 'undefined') {
+        stellar.loadScript(stellar.plugins.jQuery).then(fn)
+      } else {
+        fn()
+      }
+    }
+  };
+  stellar.github = 'https://github.com/xaoxuu/hexo-theme-stellar/tree/1.6.1';
+  stellar.config = {
+    date_suffix: {
+      just: '刚刚',
+      min: '分钟前',
+      hour: '小时前',
+      day: '天前',
+      month: '个月前',
+    },
+  };
+
+  // required plugins (only load if needs)
+  stellar.plugins = {
+    jQuery: 'https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js',
+    sitesjs: '/js/plugins/sites.js',
+    friendsjs: '/js/plugins/friends.js',
+  };
+
+  // optional plugins
+  if ('true' == 'true') {
+    stellar.plugins.lazyload = Object.assign({"enable":true,"js":"https://cdn.jsdelivr.net/npm/vanilla-lazyload@17.3.1/dist/lazyload.min.js","transition":"blur"});
+  }
+  if ('true' == 'true') {
+    stellar.plugins.swiper = Object.assign({"enable":true,"css":"https://unpkg.com/swiper@6/swiper-bundle.min.css","js":"https://unpkg.com/swiper@6/swiper-bundle.min.js"});
+  }
+  if ('' == 'true') {
+    stellar.plugins.scrollreveal = Object.assign({"enable":null,"js":"https://cdn.jsdelivr.net/npm/scrollreveal@4.0.9/dist/scrollreveal.min.js","distance":"8px","duration":500,"interval":100,"scale":1});
+  }
+  if ('true' == 'true') {
+    stellar.plugins.preload = Object.assign({"enable":true,"service":"flying_pages","instant_page":"https://cdn.jsdelivr.net/gh/volantis-x/cdn-volantis@4.1.2/js/instant_page.js","flying_pages":"https://cdn.jsdelivr.net/gh/gijo-varghese/flying-pages@2.1.2/flying-pages.min.js"});
+  }
+  if ('true' == 'true') {
+    stellar.plugins.fancybox = Object.assign({"enable":true,"js":"https://cdn.jsdelivr.net/npm/@fancyapps/ui@4.0/dist/fancybox.umd.js","css":"https://cdn.jsdelivr.net/npm/@fancyapps/ui@4.0/dist/fancybox.css","selector":".swiper-slide img"});
+  }
+  if ('false' == 'true') {
+    stellar.plugins.heti = Object.assign({"enable":false,"css":"https://unpkg.com/heti/umd/heti.min.css","js":"https://unpkg.com/heti/umd/heti-addon.min.js"});
+  }
+</script>
+
+<!-- required -->
+
+  
+<script src="/js/main.js" async></script>
+
+
+
+<!-- optional -->
+
+
+
+<!-- inject -->
+
+
+  </div>
+
+
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$']],processEscapes:true},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.3/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({startOnLoad:true,securityLevel:'strict',theme:'default',flowchart:{htmlLabels:true,useMaxWidth:true}});</script>
+<style>.mermaid{background:#fff;overflow-x:auto;padding:16px}.mermaid svg{height:auto}mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%}</style>
+</body>
+</html>
