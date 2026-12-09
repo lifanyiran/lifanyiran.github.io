@@ -90,9 +90,11 @@
 </li>
 <li><a href="#surrogate-paradox">四、动态演化：用“双进化闭环”对抗代理悖论（Surrogate Paradox）</a></li>
 <li><a href="#meta-evaluation">五、进阶检验（Meta-Evaluation）：怎么定量证明你的代理指标“有效”？</a></li>
-<li><a href="#_1">六、写在最后</a></li>
+<li><a href="#data-scientist">六、Data Scientist做评测？</a></li>
+<li><a href="#_1">七、写在最后</a></li>
 </ul>
 </div>
+
 </div></div></div>
 </div>
 <footer class="footer dis-select"><div class="social-wrap"><a class="social" href="https://github.com/lifanyiran" target="_blank" rel="external nofollow noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/github.png"/></a><a class="social" href="https://www.linkedin.com/in/lifanyiran/" target="_blank" rel="external nofollow noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/linkedin.png"/></a><a class="social" href="/images/wechatqr.jpg" rel="noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/wechat.png"/></a><a class="social" href="/yiran.lifan@gmail.com" rel="noopener noreferrer"><img class="lazy" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAALGPC/xhBQAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAAaADAAQAAAABAAAAAQAAAADa6r/EAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=" data-src="/images/email.png"/></a></div></footer>
@@ -107,17 +109,18 @@
 
 <article class='content md post'>
 <h1 class="article-title"><span>从因果推断的视角来看Agent评测</span></h1>
-<p>做过 Agent 评测的人，大概率都有过这种挺憋屈的时刻：</p>
+<p>做过 Agent 评测的人，可能都有这种时刻吧：</p>
 <p>花了一两周时间攒题库、写 Rubric、调 Prompt，折腾完一看，离线测试集分数从 72 涨到了 86，团队里都很高兴。结果推到线上跑了一周，业务方看了一眼大盘——留存没动、转化没涨，甚至还有用户吐槽“变啰嗦了”或者“没问我就直接操作了”。</p>
 <p>遇到这种事，大家第一反应往往是自我怀疑：是不是我题出得太水了？是不是 LLM-as-a-Judge 不靠谱？</p>
-<p>我前阵子也在从 0 到 1 搭业务 Agent 的评测体系，反复撞了几次墙之后，突然觉得这事特别眼熟——它跟以前做互联网 A/B 实验时遇到的“短期指标涨了、长期留存没涨”几乎一模一样。把因果推断里那套<strong>中介变量 / 代理指标（Surrogate Metrics）</strong>的思路搬过来一对照，很多之前凭直觉拍脑袋的评测动作，一下子全串通了。</p>
+<p>我最近很长一段时间都在搭建评测体系，做的过程中呢越来越觉得这事特别眼熟——它跟以前做互联网 A/B 实验时遇到的“短期指标涨了、长期留存没涨”几乎一模一样。把因果推断里那套<strong>中介变量 / 代理指标（Surrogate Metrics）</strong>的思路搬过来，就非常好理解了，也有了充足的因果推断方法论可以用来滋养评测体系的搭建。</p>
 <p>这篇笔记记录的，就是我顺着因果推断的视角，重新拆解“从 0 到 1 搭一套业务 Agent 评测体系”的想法和做法。</p>
 <hr />
 <h2 id="agent">一、重新定义问题：Agent 评测的本质是什么？</h2>
 <p>在动手搭评测之前，先明确我们到底在测什么。</p>
-<p>一个真实的业务 Agent，通常可以拆解为：</p>
+<p>其实把包装拆掉看，<strong>Agent 评测和传统互联网里的数据实验，本质上都在研究同一个因果关系——只不过被干预的主体，从“产品策略/算法模型”换成了“Agent”。</strong></p>
+<p>过去做推荐、营销或产品改版，我们研究的是“发一张优惠券、换一套排序策略、改一个按钮样式，对用户转化和留存有没有因果效应”；而今天做 Agent 评测，一个真实的业务 Agent 可以拆解为：</p>
 <p>$$\text{Agent} = \text{LLM} + \text{Harness} + \text{Prompt}, \quad \text{其中 } \text{Harness} \ni (\text{Tools}, \text{Skills}, \text{Memory}, \text{Workflow}, \dots)$$</p>
-<p>每当我们修改了 Agent 的任何一个组件——比如换了底座模型、重写了系统提示词、合并了两个 Skill、调整了记忆检索策略——我们本质上是在对系统施加一次<strong>干预（Treatment）</strong>：记旧版本为 $W=0$，新版本为 $W=1$。</p>
+<p>每当我们修改了 Agent 的任何一个组件——比如换了底座模型、重写了系统提示词、合并了两个 Skill、调整了记忆检索策略——本质上依然是在对系统施加一次<strong>干预（Treatment）</strong>：记旧版本为 $W=0$，新版本为 $W=1$。只是因为主体换成了 Agent（输出非确定、多轮交互、还会调用工具产生真实副作用），把传统因果推断里原本就有的难题成倍放大了。</p>
 <p>而业务真正想知道的，是一个标准的因果问题——<strong>平均处理效应（ATE, Average Treatment Effect）</strong>：</p>
 <p>$$\text{ATE} = \mathbb{E}[Y(1) - Y(0)]$$</p>
 <p>翻译成大白话就是：<strong>“如果把全量用户切到新版 Agent，相比旧版，长期业务北极星指标 $Y$（留存、NPS、转化率、客诉率、资损率）到底会涨还是跌？”</strong></p>
@@ -296,10 +299,27 @@
 * <strong>1-10 成长期（有统一 Trace + 业务结果回流）</strong>：用历史观测样本 $(X, S, Y)$ 拟合 <code>Surrogate Index</code> $h(S, X) = \mathbb{E}[Y \mid S, X]$，让数据反推各维度 Rubric 的真实边际权重；
 * <strong>10-100 成熟期（有高频 A/B 实验）</strong>：直接用多场历史随机实验的 $(\Delta S_j, \Delta Y_j)$ 回归学习因果权重——因为随机化已经消除了未观测混杂因素，彻底避开“相关但不因果”的伪中介陷阱。</p>
 <hr />
-<h2 id="_1">六、写在最后</h2>
+<h2 id="data-scientist">六、Data Scientist做评测？</h2>
+<p>聊完上面这些方法论，顺带说一个我在实际推进评测落地时的切身体会：<strong>如果一个 Data Scientist 愿意沉下来懂 Agent，其实比想象中适合扛起 Agent 评测这件事。</strong></p>
+<p>现在很多团队在分工时，习惯把 Agent 评测归成两类：要么当成“高级 QA”，找测试同学写用例跑回归；要么当成算法/开发同学的副业，改完 Prompt 顺手写个 Judge 跑个分。但真按前面说的因果视角把体系搭起来，你会发现，决定一套评测体系成败的，往往不是代码写得多炫，而是<strong>统计与因果素养</strong>——这恰恰是 DS 的主场：</p>
+<ol>
+<li><strong>对“测量误差”和“随机波动”有本能警觉</strong>
+   同样看到离线分数从 78 涨到 82，工程或产品同学的第一反应往往是“有提升，发版吧”；而受过统计训练的 DS，本能会追问一连串问题：<em>样本量够不够？置信区间有多宽？同一个版本跑 3 次方差多大？是不是 Judge 的随机性带来的假涨？</em> 在 Agent 输出本身就不稳定的前提下，这种对噪声和显著性的敏感度，能帮团队少走无数弯路。</li>
+<li><strong>最擅长把业务目标拆成“真中介”，避开伪相关</strong>
+   DS 天天和北极星指标、业务漏斗、护栏指标打交道。画业务 DAG、分清哪些是真正的因果中介、哪些只是碰巧相关的伪指标（比如不会把“用户聊得轮次多”误判成“Agent 聊得好”），以及设计 P0 红线和 P2 护栏来防刷榜，几乎是 DS 的肌肉记忆。</li>
+<li><strong>天然掌握实验设计与“离线-线上校准”的工具箱</strong>
+   从 0-1 阶段的抽样分布对齐（防止 Covariate Shift）、人人/人机一致性检验（Kappa、相关系数、PPI 偏差校准），到 1-N 阶段用历史 A/B 实验做回测、拟合 Surrogate Index 权重、算 PTE 和反向错误率——这些在工程团队眼里看着头疼的统计活，本来就是 DS 的看家本领。</li>
+<li><strong>位置更中立，敢在“尺子量歪”时喊停</strong>
+   做模型和 Prompt 优化的同学，心理上难免倾向于证明“我这次改动变强了”，很容易在不知不觉中对着测试集过拟合；而 DS 在团队里天然更像一个冷静的裁判兼诊断者——既能帮大家确认改动是不是真的有效，也敢在离线虚高、线上没感觉的时候，把尺子拿回来重新审一遍。</li>
+</ol>
+<p>当然，这里有一个大前提——<strong>必须是“懂 Agent”的 DS</strong>。</p>
+<p>如果只停留在看报表、跑回归，不愿意真的下场一条条看 Badcase、读 Trace、理解 LLM 的边界和 Harness/Tool 的运转逻辑、自己动手调 Rubric 和 Judge，那统计方法再严谨，也只会浮在半空中。反过来，<strong>一旦一个 DS 补齐了对 Agent 工程和业务的体感，再叠加原本的统计与因果功底，往往就能把 Agent 评测从“手工出题打分”，真正做成一套能指导业务进化的科学体系。</strong></p>
+<hr />
+<h2 id="_1">七、写在最后</h2>
 <p>把整套东西理顺之后，我自己最大的感受是：<strong>搭评测体系，最怕的其实不是一开始简陋，而是大家后来真的把离线分数当成了真相。</strong></p>
 <p>0-1 阶段没流量、没历史数据，评测粗糙点太正常了——哪怕先靠业务直觉画个 DAG、人工写几十条 Rubric、拉着产品和研发盲评对齐一轮，就已经能拦住一大半低级翻车。真正容易出问题的，是跑了几个月以后，大家只顾着刷高评测分数，却没人回头检查这把尺子是不是已经量歪了。</p>
 <p>把因果推断这套框架借过来，倒不是为了把工程做得有多学术，而是给自己留个清醒的锚点：<strong>离线评测只是逼近业务结果的代理，尺子本身也得跟着业务一起迭代。</strong> 改 Agent 改得再勤快，如果尺子歪了，跑得越快，偏得反而越远。</p>
+
 
 <div class="article-footer reveal fs14"><section id="license"><div class="header"><span>许可协议</span></div><div class="body"><p>本文使用 <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)</a> 许可协议，转载请注明出处。</p>
 </div></section></div>
